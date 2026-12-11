@@ -1,12 +1,10 @@
-# Carpeta de Scripts de Prueba (`ejemplos_sql/`)
+# Batería de Scripts de Prueba (`ejemplos_sql/`)
 
-Coloca aquí tus scripts `.sql` propios para cumplir con el entregable **Batería de scripts de prueba** de la Guía del Proyecto Final.
+Esta carpeta contiene los scripts SQL de validación incluidos en el proyecto. La interfaz web de Django detecta y lista automáticamente cualquier archivo `*.sql` ubicado aquí para cargarlo directamente en el editor.
 
-La interfaz web de Django detecta y lista automáticamente cualquier archivo `*.sql` guardado en esta carpeta (puedes recargar la lista con el botón `↻`).
+## Scripts incluidos
 
-## Requisitos mínimos de la Guía para tus scripts
-
-1. **Cantidad mínima:** al menos **dos (2) scripts** (uno de **MySQL** y uno de **PostgreSQL**).
-2. **Complejidad relacional:** mínimo **3 tablas relacionadas** mediante llaves primarias (`PK`) y llaves foráneas (`FK`) (idealmente incluyendo al menos una relación `1:N` fuerte para embeber en MongoDB y una relación `N:M` o tabla puente para destacar relaciones en Neo4j).
-3. **Errores intencionales:** incluir errores deliberados de sintaxis o semántica (por ejemplo, coma faltante, tipo de dato inválido, referencia FK a columna inexistente o error en un procedimiento almacenado) para demostrar en vivo el ciclo de autocorrección de la Fase 1.
-4. **Opcional recomendado (Taller 3):** incluir al menos un procedimiento almacenado (`DELIMITER //` en MySQL o `$$ ... $$` con `LANGUAGE plpgsql` en PostgreSQL) y 1–2 consultas `SELECT ... JOIN` / `CALL` para mostrar los resultados equivalentes en los cuatro motores.
+| Archivo | Motor | Estructura Relacional (PK / FK / Rutinas) | Errores Intencionales para Validación de Fase 1 |
+| :--- | :--- | :--- | :--- |
+| `01_ecommerce_mysql_errores.sql` | **MySQL 8.0** | 5 tablas (`categorias`, `clientes`, `productos`, `pedidos`, `detalle_pedidos`), 4 llaves foráneas, restricciones `UNIQUE`/`CHECK`/`ENUM` y procedimiento almacenado `resumen_pedidos_cliente` (`DELIMITER //`) + 2 consultas `SELECT ... INNER JOIN`. | Coma faltante en `clientes`, referencia FK a columna inexistente `productos(id_prod)` en `detalle_pedidos` y columna inexistente `p.fecha_creacion` en `ORDER BY`. |
+| `02_clinica_postgres_errores.sql` | **PostgreSQL 16** | 5 tablas (`especialidades`, `medicos`, `pacientes`, `citas`, `recetas`), 4 llaves foráneas, tipos `SERIAL`/`TIMESTAMPTZ`/`NUMERIC`, restricciones `UNIQUE`/`CHECK` y función `total_citas_por_especialidad` (`LANGUAGE plpgsql`, `$$ ... $$`) + 2 consultas `SELECT ... JOIN`. | Coma faltante en `medicos`, tipo de dato inválido `VARCAR(20)` en `pacientes` y referencia FK a columna inexistente `medicos(medico_id)` en `citas`. |
