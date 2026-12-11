@@ -229,7 +229,11 @@ Ambos scripts de prueba fueron ejecutados de principio a fin a través de las **
 4. **Conteo exacto de registros por tabla (`5 reg.` en cada una de las 5 tablas) y ejecución de consultas `SELECT ... INNER JOIN`:**
    ![Conteo exacto de registros y resultados reales de consultas SQL](capturas/04_verificacion_sql_y_consultas.png)
 
-5. **Verificación directa en los contenedores relacionales (`mysql` y `psql`):**
+5. **Verificación visual del esquema ER en DBeaver (`PostgreSQL@localhost:5433`, BD `sandbox`):**
+   Evidencia las 5 tablas (`especialidades`, `medicos`, `pacientes`, `citas`, `recetas`) y sus llaves primarias y foráneas materializadas en el contenedor PostgreSQL tras la Fase 2.
+   ![Verificación de tablas y diagrama entidad-relación en DBeaver sobre PostgreSQL](capturas/09_verificacion_dbeaver_postgres.png)
+
+6. **Verificación directa en los contenedores relacionales (`mysql` y `psql`):**
 
    Conteo verificado en **MySQL 8.0** (`poliglota_mysql`, script `01_ecommerce_mysql_errores.sql`):
    ```text
@@ -367,7 +371,7 @@ El proyecto cuenta con una suite de **28 pruebas automatizadas** (`python manage
 | 6 etapas obligatorias verificadas contra Docker | Implementadas en `core/agents/` y `core/db/` con ciclos de autocorrección reales | Cumplido |
 | Un único `docker-compose.yml` con los 5 motores | `docker-compose.yml` reproducible con healthchecks y red dedicada `poliglota_net` | Cumplido |
 | Arquitectura modular (MVC/capas), seguridad `.env` y `.gitignore` limpio | Separación `migrador/` vs `core/agents/` vs `core/db/`; `.env` y `db.sqlite3*` excluidos | Cumplido |
-| Batería de scripts (`ejemplos_sql/`), `README.md` e Informe Técnico con capturas reales | 2 scripts (MySQL y PostgreSQL, 5 tablas c/u con errores), 8 capturas reales en `docs/capturas/` y 28/28 pruebas aprobadas | Cumplido |
+| Batería de scripts (`ejemplos_sql/`), `README.md` e Informe Técnico con capturas reales | 2 scripts (MySQL y PostgreSQL, 5 tablas c/u con errores), 9 capturas reales en `docs/capturas/` (Django, DBeaver y Neo4j Browser) y 28/28 pruebas aprobadas | Cumplido |
 
 ---
 
