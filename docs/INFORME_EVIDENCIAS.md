@@ -8,9 +8,9 @@
 | **Proyecto** | Orquestador Web de Persistencia Políglota con Agentes de IA sobre Docker |
 | **Stack Tecnológico** | Python 3.12, Django 5.2 (MVC), Google Gemini (`google-genai`), `sqlglot`, Docker Compose |
 | **Motores Orquestados** | PostgreSQL 16, MySQL 8.0, MongoDB 7, Apache Cassandra 4.1, Neo4j 5 Community |
-| **Estudiante(s)** | _[Completar con tu(s) nombre(s) y código(s)]_ |
-| **Fecha de entrega** | _[Completar fecha]_ |
-| **Repositorio Git** | _[Completar enlace a GitHub / GitLab]_ |
+| **Estudiante(s)** | Hanz Andersson Buenaño Aldana, Carlos Andres Ortega Martinez |
+| **Fecha de entrega** | 10/12/2026 |
+| **Repositorio Git** | https://github.com/hanx-r4/proyecto-poliglota-bd2 |
 
 ---
 
