@@ -1,0 +1,8 @@
+Django>=5.1,<6.0
+google-genai>=1.10.0
+sqlglot>=26.0.0
+psycopg2-binary>=2.9.10
+mysql-connector-python>=9.1.0
+pymongo>=4.10.0
+neo4j>=5.27.0
+python-dotenv>=1.0.1

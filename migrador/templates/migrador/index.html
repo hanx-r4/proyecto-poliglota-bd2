@@ -1,0 +1,639 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("color-scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch {}
+  </script>
+  <meta name="text-scale" content="scale">
+  <title>Orquestador Políglota Multi-Agente | Bases de Datos II</title>
+  <link rel="stylesheet" href="{% static 'migrador/styles.css' %}?v=20261211">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-brand">
+        <div class="brand-badge" aria-hidden="true">DB2</div>
+        <div>
+          <h1>Orquestador de Persistencia Políglota</h1>
+          <p class="subtitle">Multi-Agente IA (Gemini) sobre Docker &middot; SQL (PostgreSQL / MySQL) &harr; NoSQL (MongoDB, Cassandra y Neo4j)</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          id="btn-theme-toggle"
+          class="btn btn-outline btn-icon-text"
+          aria-label="Cambiar entre tema claro y oscuro"
+          data-tooltip="Alterna el tema claro u oscuro; vuelve al tema del sistema al regresar a tu preferencia original."
+        >
+          <span class="theme-icon-light" aria-hidden="true">&#9790;</span>
+          <span class="theme-icon-dark" aria-hidden="true">&#9728;</span>
+          <span class="theme-label-light">Modo oscuro</span>
+          <span class="theme-label-dark">Modo claro</span>
+        </button>
+        <a
+          class="btn btn-outline"
+          href="{{ neo4j_browser_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-tooltip="Abre Neo4j Browser en el puerto 7474 para explorar visualmente el grafo de nodos y relaciones migrado."
+        >
+          Neo4j Browser
+        </a>
+        <button
+          type="button"
+          id="btn-refresh-health"
+          class="btn btn-outline"
+          data-tooltip="Comprueba en vivo la conexión con PostgreSQL, MySQL, MongoDB, Cassandra, Neo4j y tu GEMINI_API_KEY."
+        >
+          Verificar Motores
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="health-bar" aria-label="Estado de servicios Docker y API">
+    <div class="health-grid" id="health-grid">
+      <div class="health-pill" data-service="postgres" tabindex="0" data-tooltip="PostgreSQL 16 (puerto 5433): valida scripts SQL en transacción con ROLLBACK y extrae metadatos reales de information_schema.">
+        <span class="dot"></span><span>PostgreSQL</span><small class="health-detail">Comprobando...</small>
+      </div>
+      <div class="health-pill" data-service="mysql" tabindex="0" data-tooltip="MySQL 8.0 (puerto 3307): valida scripts SQL en BD temporal sandbox_check y soporta rutinas con DELIMITER.">
+        <span class="dot"></span><span>MySQL</span><small class="health-detail">Comprobando...</small>
+      </div>
+      <div class="health-pill" data-service="mongodb" tabindex="0" data-tooltip="MongoDB 7 (puerto 27017): valida scripts mongosh/JSON y almacena colecciones con subdocumentos 1:N y referencias N:M.">
+        <span class="dot"></span><span>MongoDB</span><small class="health-detail">Comprobando...</small>
+      </div>
+      <div class="health-pill" data-service="cassandra" tabindex="0" data-tooltip="Apache Cassandra 4.1 (puerto 9042): valida y ejecuta CQL 3 desnormalizado vía cqlsh en Docker.">
+        <span class="dot"></span><span>Cassandra</span><small class="health-detail">Comprobando...</small>
+      </div>
+      <div class="health-pill" data-service="neo4j" tabindex="0" data-tooltip="Neo4j 5 (Bolt 7687 / Browser 7474): valida Cypher en transacción con rollback y modela nodos y relaciones dirigidas.">
+        <span class="dot"></span><span>Neo4j</span><small class="health-detail">Comprobando...</small>
+      </div>
+      <div class="health-pill" data-service="gemini" tabindex="0" data-tooltip="API gratuita de Google AI Studio (GEMINI_API_KEY) con modelo activo y respaldo automático ante cuota 429.">
+        <span class="dot"></span><span>Gemini API</span><small class="health-detail">Comprobando...</small>
+      </div>
+    </div>
+  </section>
+
+  <main class="workspace-grid">
+    <!-- Columna izquierda: Editor universal, selector de acciones, ejecución e historial -->
+    <div class="left-column">
+      <section class="card" aria-labelledby="sec-input-title">
+        <div class="card-header">
+          <h2 id="sec-input-title">1. Script de Entrada y Configuración</h2>
+          <div class="header-badges">
+            <span
+              class="lang-pill lang-unknown"
+              id="live-lang-badge"
+              tabindex="0"
+              data-tooltip="Lenguaje detectado automáticamente mientras editas o cargas un archivo (confirmado de forma estricta en la Fase 1)."
+            >Sin detectar</span>
+            <span
+              class="file-badge"
+              id="current-filename"
+              tabindex="0"
+              data-tooltip="Nombre del script activo; se usa en el historial y al descargar el archivo corregido."
+            >script_manual.sql</span>
+          </div>
+        </div>
+
+        <form id="pipeline-form" novalidate>
+          {% csrf_token %}
+          <div class="input-toolbar">
+            <label
+              class="file-upload-label"
+              for="sql-file-input"
+              data-tooltip="Carga cualquier archivo local (.sql, .js, .cql, .cypher o .json) directamente al editor."
+            >
+              <span>Cargar archivo</span>
+              <input type="file" id="sql-file-input" accept=".sql,.js,.cql,.cypher,.json,.txt" class="sr-only">
+            </label>
+
+            <div class="example-picker">
+              <label for="example-select" class="sr-only">Cargar desde ejemplos_sql</label>
+              <select
+                id="example-select"
+                aria-label="Cargar script desde carpeta ejemplos_sql"
+                data-tooltip="Carga rápidamente cualquier script guardado en la carpeta ejemplos_sql/."
+              >
+                <option value="">ejemplos_sql/ ({{ ejemplos_sql|length }})</option>
+                {% for ej in ejemplos_sql %}
+                  <option value="{{ ej.nombre }}">{{ ej.nombre }}</option>
+                {% endfor %}
+              </select>
+              <button
+                type="button"
+                id="btn-refresh-examples"
+                class="btn btn-ghost btn-sm"
+                aria-label="Recargar carpeta ejemplos_sql"
+                data-tooltip="Refresca la lista de archivos detectados dentro de ejemplos_sql/."
+              >
+                ↻
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="btn-clear-sql"
+              class="btn btn-ghost btn-sm"
+              data-tooltip="Limpia el editor de código para comenzar con un script nuevo."
+            >
+              Limpiar
+            </button>
+          </div>
+
+          <div class="field-group">
+            <div class="editor-label-row">
+              <label for="sql-editor" class="field-label">
+                Script SQL o NoSQL (MySQL, PostgreSQL, MongoDB, Cassandra CQL o Neo4j Cypher)
+              </label>
+              <span class="editor-stats" id="editor-stats" aria-live="off">0 líneas</span>
+            </div>
+            <textarea
+              id="sql-editor"
+              name="sql_original"
+              rows="12"
+              spellcheck="false"
+              placeholder="-- Pega o arrastra aquí un script MySQL, PostgreSQL, MongoDB (mongosh/JSON), Cassandra (CQL) o Neo4j (Cypher)..."
+              data-tooltip="Escribe, pega o arrastra tu script aquí. Soporta SQL y NoSQL; presiona Ctrl+Enter para lanzar el pipeline."
+              required
+            ></textarea>
+            <p class="field-error" id="sql-editor-error" role="alert"></p>
+          </div>
+
+          <!-- Selector de fases / operaciones ANTES de presionar Ejecutar Pipeline -->
+          <fieldset class="phase-selector-fieldset">
+            <legend class="phase-selector-legend">
+              <span>¿Qué deseas hacer con el script?</span>
+              <span class="preset-buttons" role="group" aria-label="Atajos de selección de fases">
+                <button
+                  type="button"
+                  class="btn-preset"
+                  data-preset="all"
+                  data-tooltip="Selecciona las 6 fases completas: detección, corrección, inspección, poblado y migración a los 3 NoSQL."
+                >Todo (6)</button>
+                <button
+                  type="button"
+                  class="btn-preset"
+                  data-preset="fix-only"
+                  data-tooltip="Deja activa solo la Fase 1 obligatoria para detectar el lenguaje, validar en Docker y corregir errores rápidamente."
+                >Solo validar/corregir</button>
+                <button
+                  type="button"
+                  class="btn-preset"
+                  data-preset="origin-only"
+                  data-tooltip="Selecciona Fases 1, 2 y 3: corrige, materializa, inspecciona y puebla únicamente en el motor origen."
+                >Hasta poblar</button>
+              </span>
+            </legend>
+
+            <div class="phase-selector-grid" id="phase-selector-grid">
+              <label
+                class="phase-option phase-locked"
+                data-phase="1"
+                data-tooltip="Etapa inicial obligatoria en cada ejecución: detecta estrictamente el lenguaje (SQL o NoSQL), valida en Docker y autocorrige errores."
+              >
+                <input type="checkbox" name="fases" value="1" checked disabled>
+                <span class="phase-option-body">
+                  <span class="phase-option-top">
+                    <span class="phase-num">1</span>
+                    <strong>Detectar lenguaje y corregir</strong>
+                    <span class="req-pill">Obligatoria</span>
+                  </span>
+                  <small>Identificación estricta + validación Docker + Diff</small>
+                </span>
+              </label>
+
+              <label
+                class="phase-option"
+                data-phase="2"
+                data-tooltip="Materializa el script corregido en su contenedor Docker e inspecciona tablas/colecciones/etiquetas, PKs, FKs y orden topológico."
+              >
+                <input type="checkbox" name="fases" value="2" checked>
+                <span class="phase-option-body">
+                  <span class="phase-option-top">
+                    <span class="phase-num">2</span>
+                    <strong>Materializar e inspeccionar</strong>
+                  </span>
+                  <small>Esquema real (information_schema / catálogo)</small>
+                </span>
+              </label>
+
+              <label
+                class="phase-option"
+                data-phase="3"
+                data-tooltip="Genera e inserta exactamente N registros sintéticos realistas por entidad respetando integridad referencial y ejecuta consultas."
+              >
+                <input type="checkbox" name="fases" value="3" checked>
+                <span class="phase-option-body">
+                  <span class="phase-option-top">
+                    <span class="phase-num">3</span>
+                    <strong>Poblar datos y consultas</strong>
+                  </span>
+                  <small>Registros sintéticos (1–50) + SELECT/CALL</small>
+                </span>
+              </label>
+
+              <label
+                class="phase-option"
+                data-phase="4"
+                data-tooltip="Modela colecciones en MongoDB (embebido 1:N vs referencia N:M), carga documentos y ejecuta aggregation pipelines equivalentes."
+              >
+                <input type="checkbox" name="fases" value="4" checked>
+                <span class="phase-option-body">
+                  <span class="phase-option-top">
+                    <span class="phase-num">4</span>
+                    <strong>Migrar a MongoDB</strong>
+                  </span>
+                  <small>Documental + pipelines equivalentes</small>
+                </span>
+              </label>
+
+              <label
+                class="phase-option"
+                data-phase="5"
+                data-tooltip="Diseña tablas CQL 3 desnormalizadas orientadas a consultas con Partition/Clustering Keys y ejecuta consultas en cqlsh."
+              >
+                <input type="checkbox" name="fases" value="5" checked>
+                <span class="phase-option-body">
+                  <span class="phase-option-top">
+                    <span class="phase-num">5</span>
+                    <strong>Migrar a Cassandra</strong>
+                  </span>
+                  <small>Columnar CQL 3 + salida real cqlsh</small>
+                </span>
+              </label>
+
+              <label
+                class="phase-option"
+                data-phase="6"
+                data-tooltip="Transforma entidades en nodos etiquetados y FKs/tablas puente en relaciones dirigidas en Neo4j, ejecutando consultas Cypher."
+              >
+                <input type="checkbox" name="fases" value="6" checked>
+                <span class="phase-option-body">
+                  <span class="phase-option-top">
+                    <span class="phase-num">6</span>
+                    <strong>Migrar a Neo4j</strong>
+                  </span>
+                  <small>Grafos LPG + consultas Cypher</small>
+                </span>
+              </label>
+            </div>
+
+            <!-- Destino SQL opcional cuando el script de entrada es NoSQL -->
+            <div class="nosql-sql-target" id="nosql-sql-target" hidden>
+              <label for="destino-sql-select" class="field-label">
+                Origen NoSQL detectado &mdash; ¿Migrar también hacia un motor SQL relacional?
+              </label>
+              <select
+                id="destino-sql-select"
+                data-tooltip="Cuando tu script de entrada es MongoDB, Cassandra o Neo4j, puedes pedirle al agente normalizarlo y cargarlo también en PostgreSQL o MySQL."
+              >
+                <option value="">No migrar a SQL relacional</option>
+                <option value="postgres">Sí, migrar a PostgreSQL (3FN)</option>
+                <option value="mysql">Sí, migrar a MySQL (3FN)</option>
+              </select>
+            </div>
+          </fieldset>
+
+          <div class="controls-row">
+            <div class="field-group volume-group" id="volume-group">
+              <label for="registros-input" class="field-label">
+                Registros sintéticos / entidad ({{ min_registros }}–{{ max_registros }})
+              </label>
+              <input
+                type="number"
+                id="registros-input"
+                name="registros_por_tabla"
+                min="{{ min_registros }}"
+                max="{{ max_registros }}"
+                step="1"
+                value="{{ default_registros }}"
+                data-tooltip="Cantidad exacta de registros sintéticos que se generarán por tabla o entidad cuando la Fase 3 está marcada (1 a 50)."
+                required
+              >
+              <p class="field-error" id="registros-error" role="alert"></p>
+            </div>
+
+            <div class="run-actions">
+              <button
+                type="submit"
+                id="btn-run-full"
+                class="btn btn-primary btn-lg"
+                data-tooltip="Ejecuta en segundo plano la Fase 1 obligatoria más todas las operaciones que seleccionaste arriba (atajo: Ctrl+Enter)."
+              >
+                <span id="btn-run-label">Ejecutar Pipeline (6 fases)</span>
+                <kbd class="kbd-hint" aria-hidden="true">Ctrl+↵</kbd>
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Estado en tiempo real -->
+      <section class="card status-card" aria-labelledby="sec-status-title">
+        <div class="card-header">
+          <h2 id="sec-status-title">2. Estado y Progreso en Tiempo Real</h2>
+          <span
+            class="status-badge status-idle"
+            id="run-status-badge"
+            role="status"
+            aria-live="polite"
+            data-tooltip="Estado actual de la corrida seleccionada: En espera, Ejecutando, Completado o Error."
+          >En espera</span>
+        </div>
+
+        <div class="progress-meta">
+          <span id="active-agent-label">Listo para analizar tu script.</span>
+          <strong id="progress-pct-label" class="tabular-num">0%</strong>
+        </div>
+        <progress
+          id="pipeline-progress"
+          value="0"
+          max="100"
+          aria-label="Progreso del pipeline multi-agente"
+          data-tooltip="Porcentaje de avance respecto a las fases que seleccionaste para esta ejecución."
+        ></progress>
+
+        <div class="alert-box alert-error" id="global-error-box" role="alert" hidden></div>
+
+        <div class="export-actions" id="export-actions" hidden>
+          <a
+            id="btn-download-sql"
+            class="btn btn-outline btn-sm"
+            href="#"
+            data-tooltip="Descarga el script corregido y verificado en Docker con la extensión de su lenguaje (.sql, .js, .cql o .cypher)."
+          >
+            Descargar Script Corregido
+          </a>
+          <a
+            id="btn-export-audit"
+            class="btn btn-outline btn-sm"
+            href="#"
+            data-tooltip="Exporta un reporte JSON completo con logs, puntajes por motor, esquema, justificaciones NoSQL y resultados."
+          >
+            Exportar Auditoría (.json)
+          </a>
+        </div>
+      </section>
+
+      <!-- Historial persistido en SQLite -->
+      <section class="card history-card" aria-labelledby="sec-history-title">
+        <div class="card-header">
+          <h2 id="sec-history-title">Historial de Ejecuciones</h2>
+          <span class="muted-text tabular-num" id="history-count">{{ historial|length }} registradas</span>
+        </div>
+        <ul class="history-list" id="history-list">
+          {% if historial %}
+            {% for item in historial %}
+              <li>
+                <button
+                  type="button"
+                  class="history-item"
+                  data-run-id="{{ item.id }}"
+                  data-tooltip="Carga en el visor todos los resultados, logs y diff guardados de la ejecución #{{ item.id }}."
+                >
+                  <div class="history-top">
+                    <strong>#{{ item.id }} &middot; {{ item.nombre_script }}</strong>
+                    <span class="mini-badge mini-{{ item.estado }}">{{ item.estado }}</span>
+                  </div>
+                  <div class="history-meta">
+                    <span class="lang-tag">{{ item.dialecto|default:"sin detectar"|upper }}</span>
+                    <span>{{ item.registros_por_tabla }} reg</span>
+                    <span class="tabular-num">{{ item.progreso_pct }}%</span>
+                  </div>
+                </button>
+              </li>
+            {% endfor %}
+          {% else %}
+            <li class="empty-hint">Aún no hay ejecuciones guardadas.</li>
+          {% endif %}
+        </ul>
+      </section>
+    </div>
+
+    <!-- Columna derecha: Visor de Auditoría y Resultados -->
+    <section class="card results-card" aria-labelledby="sec-audit-title">
+      <div class="card-header">
+        <h2 id="sec-audit-title">3. Visor de Auditoría y Resultados Políglotas</h2>
+        <span class="muted-text" id="active-run-label">Sin ejecución seleccionada</span>
+      </div>
+
+      <div class="tabs" id="audit-tabs">
+        <div class="tablist scroller" role="tablist" aria-label="Secciones del visor de auditoría y resultados">
+          <button
+            type="button"
+            role="tab"
+            id="tab-auditoria"
+            aria-selected="true"
+            tabindex="0"
+            data-tooltip="Consola en vivo de agentes, puntajes de los 5 lenguajes y esquema real verificado en Docker."
+          >
+            1. Consola y Auditoría
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-diff"
+            aria-selected="false"
+            tabindex="-1"
+            data-tooltip="Comparación lado a lado o unificada entre el script original y la versión corregida, con filtro de solo cambios."
+          >
+            2. Diff de Código
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-sql"
+            aria-selected="false"
+            tabindex="-1"
+            data-tooltip="Conteo real verificado por tabla/entidad y resultados de las consultas ejecutadas en el motor origen o SQL destino."
+          >
+            3. Datos y Consultas
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-mongo"
+            aria-selected="false"
+            tabindex="-1"
+            data-tooltip="Justificación documental de MongoDB (embebido vs referencia), colecciones creadas y pipelines equivalentes."
+          >
+            4. MongoDB
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-cassandra"
+            aria-selected="false"
+            tabindex="-1"
+            data-tooltip="Justificación columnar de Cassandra, Partition/Clustering Keys, DDL CQL y salida real de cqlsh."
+          >
+            5. Cassandra
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-neo4j"
+            aria-selected="false"
+            tabindex="-1"
+            data-tooltip="Justificación de grafos en Neo4j, etiquetas de nodos, relaciones dirigidas y resultados de consultas Cypher."
+          >
+            6. Neo4j
+          </button>
+        </div>
+
+        <div class="tab-panels-stack">
+          <!-- Panel 1: Consola + Detección de 5 Lenguajes + Esquema -->
+          <div role="tabpanel" aria-labelledby="tab-auditoria" tabindex="0">
+            <div class="tab-panel-inner">
+              <div class="subpanel">
+                <div class="subpanel-header">
+                  <h3>Consola Visual de Eventos en Vivo</h3>
+                  <span class="copy">
+                    <button
+                      type="button"
+                      class="copy-button btn btn-ghost btn-sm"
+                      command="--copy"
+                      commandfor="console-output"
+                      aria-label="Copiar consola de eventos"
+                      data-tooltip="Copia al portapapeles todo el historial de eventos de la consola."
+                    >
+                      Copiar logs
+                    </button>
+                    <span class="tip" role="status"></span>
+                  </span>
+                </div>
+                <pre class="code-console" id="console-output" tabindex="0">Esperando inicio de ejecución...</pre>
+              </div>
+
+              <div class="audit-grid">
+                <div class="subpanel">
+                  <h3>Detección Estricta de Lenguaje (5 Motores)</h3>
+                  <div id="dialect-audit-content" class="empty-state">Ejecuta el pipeline para inspeccionar los patrones ponderados y puntajes de los 5 motores.</div>
+                </div>
+
+                <div class="subpanel">
+                  <h3>Esquema Real Verificado en Docker</h3>
+                  <div id="schema-audit-content" class="empty-state">Selecciona y ejecuta la Fase 2 para auditar tablas/colecciones/etiquetas, PKs, FKs y orden topológico.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 2: Diff Original vs Corregido (con scroll fluido y controles QoL) -->
+          <div role="tabpanel" aria-labelledby="tab-diff" hidden="until-found">
+            <div class="tab-panel-inner">
+              <div class="subpanel">
+                <div class="subpanel-header">
+                  <h3>Comparación Original vs. Corregido</h3>
+                  <div class="diff-toolbar">
+                    <div class="segmented-control" role="group" aria-label="Modo de visualización del diff">
+                      <button
+                        type="button"
+                        class="seg-btn"
+                        id="btn-diff-split"
+                        aria-pressed="true"
+                        data-tooltip="Muestra el script original a la izquierda y el corregido a la derecha."
+                      >Lado a lado</button>
+                      <button
+                        type="button"
+                        class="seg-btn"
+                        id="btn-diff-unified"
+                        aria-pressed="false"
+                        data-tooltip="Muestra el parche unificado estilo Git (- eliminado / + agregado)."
+                      >Unificado</button>
+                    </div>
+                    <label
+                      class="inline-toggle"
+                      data-tooltip="Filtra la vista lado a lado para enfocarte únicamente en las líneas modificadas."
+                    >
+                      <input type="checkbox" id="chk-diff-only-changes">
+                      <span>Solo cambios</span>
+                    </label>
+                    <span class="copy">
+                      <button
+                        type="button"
+                        class="copy-button btn btn-ghost btn-sm"
+                        command="--copy"
+                        commandfor="sql-corrected-raw"
+                        aria-label="Copiar script corregido"
+                        data-tooltip="Copia al portapapeles el script corregido completo."
+                      >
+                        Copiar corregido
+                      </button>
+                      <span class="tip" role="status"></span>
+                    </span>
+                  </div>
+                </div>
+                <div id="diff-summary"></div>
+                <div id="diff-table-container" class="empty-state">Ejecuta el pipeline para visualizar el diff y el script validado.</div>
+                <details class="raw-details">
+                  <summary data-tooltip="Despliega el script corregido en texto plano sin tabla diff.">Ver texto completo del script corregido</summary>
+                  <pre class="code-block" id="sql-corrected-raw" tabindex="0"></pre>
+                </details>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 3: Poblado y Consultas -->
+          <div role="tabpanel" aria-labelledby="tab-sql" hidden="until-found">
+            <div class="tab-panel-inner">
+              <div class="subpanel">
+                <h3>Conteo Real de Registros por Entidad / Tabla</h3>
+                <div id="sql-counts-content" class="empty-state">Selecciona la Fase 3 para poblar el motor y verificar integridad referencial.</div>
+              </div>
+              <div class="subpanel">
+                <h3>Consultas Ejecutadas y Resultados Reales</h3>
+                <div id="sql-queries-content" class="empty-state">Los resultados aparecerán aquí al finalizar la Fase 3.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 4: MongoDB -->
+          <div role="tabpanel" aria-labelledby="tab-mongo" hidden="until-found">
+            <div class="tab-panel-inner">
+              <div id="mongo-content" class="empty-state">Selecciona la Fase 4 para visualizar la justificación documental, colecciones, muestras y pipelines equivalentes en MongoDB.</div>
+            </div>
+          </div>
+
+          <!-- Panel 5: Apache Cassandra -->
+          <div role="tabpanel" aria-labelledby="tab-cassandra" hidden="until-found">
+            <div class="tab-panel-inner">
+              <div id="cassandra-content" class="empty-state">Selecciona la Fase 5 para visualizar la justificación columnar, claves de partición/agrupamiento, DDL CQL y salidas reales de cqlsh.</div>
+            </div>
+          </div>
+
+          <!-- Panel 6: Neo4j -->
+          <div role="tabpanel" aria-labelledby="tab-neo4j" hidden="until-found">
+            <div class="tab-panel-inner">
+              <div id="neo4j-content" class="empty-state">Selecciona la Fase 6 para visualizar la justificación de grafos, etiquetas de nodos, relaciones dirigidas y consultas Cypher en Neo4j.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Región accesible de notificaciones Toast (Popover API + live fallback) -->
+  <div role="region" aria-label="Notificaciones" class="toast-region" id="toast-region"></div>
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Tooltip accesible en capa superior (Popover API + WCAG 1.4.13) -->
+  <div id="ui-tooltip" popover="hint" role="tooltip" class="ui-tooltip">
+    <div class="ui-tooltip-inner"></div>
+  </div>
+
+  <script src="{% static 'migrador/app.js' %}?v=20261211" defer></script>
+</body>
+</html>

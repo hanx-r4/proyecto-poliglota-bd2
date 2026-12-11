@@ -1,0 +1,89 @@
+services:
+  postgres_validador:
+    image: postgres:16-alpine
+    container_name: poliglota_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+      POSTGRES_DB: ${POSTGRES_DB:-sandbox}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    networks:
+      - poliglota_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d ${POSTGRES_DB:-sandbox}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mysql_validador:
+    image: mysql:8.0
+    container_name: poliglota_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-secret}
+      MYSQL_DATABASE: ${MYSQL_DB:-sandbox}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
+    networks:
+      - poliglota_net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p${MYSQL_PASSWORD:-secret} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  mongo_destino:
+    image: mongo:7
+    container_name: poliglota_mongo
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+    networks:
+      - poliglota_net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  cassandra_destino:
+    image: cassandra:4.1
+    container_name: poliglota_cassandra
+    environment:
+      CASSANDRA_CLUSTER_NAME: PoliglotaCluster
+      MAX_HEAP_SIZE: ${CASSANDRA_MAX_HEAP:-768M}
+      HEAP_NEWSIZE: ${CASSANDRA_HEAP_NEWSIZE:-192M}
+    ports:
+      - "127.0.0.1:${CASSANDRA_PORT:-9042}:9042"
+    networks:
+      - poliglota_net
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 50s
+
+  neo4j_destino:
+    image: neo4j:5-community
+    container_name: poliglota_neo4j
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-secret123}
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+    ports:
+      - "127.0.0.1:${NEO4J_HTTP_PORT:-7474}:7474"
+      - "127.0.0.1:${NEO4J_BOLT_PORT:-7687}:7687"
+    networks:
+      - poliglota_net
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u ${NEO4J_USER:-neo4j} -p ${NEO4J_PASSWORD:-secret123} 'RETURN 1'"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 25s
+
+networks:
+  poliglota_net:
+    driver: bridge

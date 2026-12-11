@@ -1,0 +1,38 @@
+# Entornos virtuales Python
+.venv/
+venv/
+env/
+ENV/
+
+# Caché y compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secretos y configuración local (NUNCA versionar .env)
+.env
+.env.local
+.env.*.local
+
+# Base de datos local de Django y archivos temporales
+db.sqlite3
+db.sqlite3-journal
+db.sqlite3-shm
+db.sqlite3-wal
+*.log
+*.tmp
+tmp/
+temp/
+staticfiles/
+
+# IDEs y sistema operativo
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
