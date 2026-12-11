@@ -37,9 +37,6 @@ proyecto_poliglota/
 │   ├── 01_ecommerce_mysql_errores.sql
 │   ├── 02_clinica_postgres_errores.sql
 │   └── README.md
-├── docs/
-│   ├── INFORME_EVIDENCIAS.md       # Informe técnico completo de arquitectura, pruebas y evidencias
-│   └── capturas/                   # Capturas reales de la interfaz web y verificación en Neo4j Browser
 └── tests/                          # Suite de 28 pruebas unitarias y de integración MVC
 ```
 
@@ -169,7 +166,6 @@ La suite ejecuta **28 pruebas** (análisis léxico/estático, algoritmo de Kahn,
 
 ---
 
-## Documentación Técnica
+## Batería de Scripts de Prueba
 
-- Informe técnico y evidencias de ejecución: [docs/INFORME_EVIDENCIAS.md](docs/INFORME_EVIDENCIAS.md)
-- Batería de scripts de prueba: [ejemplos_sql/README.md](ejemplos_sql/README.md)
+- Detalle de los scripts de validación incluidos (MySQL y PostgreSQL): [ejemplos_sql/README.md](ejemplos_sql/README.md)
